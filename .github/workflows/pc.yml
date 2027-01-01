@@ -1,0 +1,36 @@
+name: Gerar versão PC
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Abrir o zip (se o projeto foi enviado zipado)
+        shell: python
+        run: |
+          import glob, os, re, zipfile
+          if not os.path.exists("buildozer.spec"):
+              zips = glob.glob("*.zip")
+              if not zips:
+                  raise SystemExit("Nenhum .zip no repositorio")
+              novo = max(zips, key=lambda n: [int(x) for x in re.findall(r"\d+", n)])
+              print("Abrindo", novo)
+              zipfile.ZipFile(novo).extractall()
+          if not os.path.exists("pc.spec"):
+              raise SystemExit("Falta o pc.spec: envie o zip v3_6 ou mais novo")
+      - run: pip install kivy==2.3.0 pyinstaller==6.11.1 websockets==15.0.1 certifi
+      - name: Gerar o exe
+        run: pyinstaller --noconfirm pc.spec
+        timeout-minutes: 15
+        env:
+          KIVY_GL_BACKEND: mock      # a máquina do GitHub não tem placa de vídeo
+      - uses: actions/upload-artifact@v4
+        with:
+          name: asfalto-queimado-pc
+          path: dist/AsfaltoQueimado
